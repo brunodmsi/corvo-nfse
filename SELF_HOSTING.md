@@ -49,15 +49,28 @@ The stack includes web, API, worker, a migrations job, PostgreSQL, Redis, and Lo
 
 ### Email and billing
 
-Local services can start with the generated configuration. Signing in by email code and sending documents require an email transport. The default works with Resend-compatible APIs. Add these to `deploy/.env.local`:
+Local services can start with the generated configuration. To send login codes and invoice emails, configure a transport in `deploy/.env.local` for local testing or `deploy/.env` for production. Use a sender authorized by your provider.
+
+**Resend-compatible HTTP API (default).** This example uses MillionSend.
 
 ```dotenv
+EMAIL_PROVIDER=resend
 RESEND_API_KEY=your_email_provider_api_key
 RESEND_BASE_URL=https://api.millionsend.com
 EMAIL_FROM=Corvo <noreply@yourdomain.com>
 ```
 
-Use a sender authorized by your provider. To use your own SMTP relay, see [SMTP email delivery](#smtp-email-delivery). In `self_hosted` mode there is no billing to test. The Stripe placeholder values are ignored.
+**SMTP relay.** Set `EMAIL_PROVIDER=smtp` and supply your relay's URL.
+
+```dotenv
+EMAIL_PROVIDER=smtp
+SMTP_URL=smtp://user:password@smtp.example.com:587
+EMAIL_FROM=Corvo <noreply@yourdomain.com>
+```
+
+Use `smtp://` for required STARTTLS (default port 587) or `smtps://` for implicit TLS (default port 465). Percent-encode special characters in the username and password. Omit both credentials if your relay accepts unauthenticated connections. SMTP may deliver another copy if the connection drops after the relay accepts the message and Corvo retries.
+
+In `self_hosted` mode there is no billing to test. The Stripe placeholder values are ignored.
 
 Rerun `up` after changing an env file. With Yarn, the shortcuts are `yarn local:up`, `yarn local:logs`, and `yarn local:down`.
 
@@ -73,8 +86,7 @@ Edit `deploy/.env` using [the production example](deploy/.env.example).
 | `STORAGE_S3_ENDPOINT` | External HTTPS endpoint for your S3 service. |
 | `STORAGE_S3_REGION` | Region expected by your S3 service. |
 | `STORAGE_S3_ACCESS_KEY_ID` / `STORAGE_S3_SECRET_ACCESS_KEY` | Credentials that can access the bucket. |
-| `EMAIL_PROVIDER` | `resend` (default) uses `RESEND_API_KEY` and `RESEND_BASE_URL`. `smtp` uses `SMTP_URL`. |
-| `EMAIL_FROM` | Sender authorized by the email provider. |
+| `EMAIL_PROVIDER` / `EMAIL_FROM` | Choose a transport and its authorized sender in [Email and billing](#email-and-billing). |
 | `DEPLOYMENT_MODE` | `self_hosted` (written by setup) turns billing, credits and plan limits off, so `STRIPE_*` is not needed. `cloud` is the paid service; going back to `cloud` is not supported. |
 | `PLATFORM_ADMIN_EMAILS` | Comma-separated, lowercase e-mails that become platform admins; empty = nobody. The e-mail must be verified. In self-hosted mode the credit grant does not exist. |
 | `AUTH_SIGNUP_MODE` | Who can create a **new** account: `closed` (default when self-hosted: only e-mails with an open invitation, and `PLATFORM_ADMIN_EMAILS`), `allowlist` (also the e-mails or `@domains` in `AUTH_SIGNUP_ALLOWLIST`) or `open` (anyone who proves an e-mail, by code or Google/GitHub). People who already have an account always sign in. A refused person sees "new accounts are not open" and nothing is created. In `cloud` mode the default is `open`. |
@@ -86,20 +98,6 @@ Edit `deploy/.env` using [the production example](deploy/.env.example).
 | `STRIPE_PLATFORM_WEBHOOK_SECRET` | Only in `cloud` mode: signing secret for your Stripe webhook. |
 
 The setup already generates PostgreSQL passwords, session/OTP signing secrets, and certificate encryption keys. Generated passwords use hexadecimal so they can be embedded safely in connection URLs.
-
-### SMTP email delivery
-
-To use an existing SMTP relay in local or production deployments, add these settings to the corresponding env file:
-
-```dotenv
-EMAIL_PROVIDER=smtp
-SMTP_URL=smtp://user:password@smtp.example.com:587
-EMAIL_FROM=Corvo <noreply@yourdomain.com>
-```
-
-Use `smtp://` for required STARTTLS (default port 587) or `smtps://` for implicit TLS (default port 465). Percent-encode special characters in the username and password. You can omit both credentials for an authorized relay that does not require SMTP authentication. Use a From address that the relay accepts. The Resend-compatible API key is only needed when `EMAIL_PROVIDER=resend`.
-
-SMTP may deliver another copy if the connection drops after the relay accepts the message and Corvo retries.
 
 ### Social sign-in (optional)
 
