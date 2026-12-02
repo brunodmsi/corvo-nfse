@@ -1,4 +1,4 @@
-import { PermanentEmailError } from '@/infra/external/email/mmsend-email.provider';
+import { PermanentEmailError } from '@/infra/external/email/email-provider';
 import {
   createPostgresHarness,
   describePostgres,

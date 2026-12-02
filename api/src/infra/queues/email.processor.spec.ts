@@ -1,5 +1,5 @@
 import { Job } from 'bullmq';
-import { MillionSendEmailProvider } from '@/infra/external/email/mmsend-email.provider';
+import type { EmailProvider } from '@/infra/external/email/email-provider';
 import { WebhookOutboxService } from '@/modules/webhooks-config/application/webhook-outbox.service';
 import { IWebhookConfigRepository } from '@/modules/webhooks-config/domain/webhook-config.repository';
 import { EmailProcessor, maskEmail } from './email.processor';
@@ -8,7 +8,7 @@ import type { EmailJobData } from './email-job.types';
 describe('EmailProcessor', () => {
   const mockProvider = {
     send: jest.fn().mockResolvedValue({ id: 'email_123' }),
-  } as unknown as jest.Mocked<MillionSendEmailProvider>;
+  } as unknown as jest.Mocked<EmailProvider>;
 
   const mockOutbox = {
     enqueue: jest.fn().mockResolvedValue(undefined),

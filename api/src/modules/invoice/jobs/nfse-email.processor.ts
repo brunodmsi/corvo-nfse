@@ -14,9 +14,10 @@ import { ICompanyRepository } from '@/modules/company/domain/company.repository'
 import { formatBrl } from '@/shared/utils/currency';
 import { nfseDocumentsReadyEmail } from '@/infra/external/email/email-templates';
 import {
-  MillionSendEmailProvider,
+  EMAIL_PROVIDER,
+  type EmailProvider,
   PermanentEmailError,
-} from '@/infra/external/email/mmsend-email.provider';
+} from '@/infra/external/email/email-provider';
 import type { NfseEmailJobData } from '@/infra/queues/nfse-email-job.types';
 
 const LOCK_TTL_MS = 30_000;
@@ -38,7 +39,7 @@ export class NfseEmailProcessor extends WorkerHost {
     @Inject(INVOICE_REPOSITORY)
     private readonly invoiceRepo: IInvoiceRepository,
     private readonly companyRepo: ICompanyRepository,
-    private readonly emailProvider: MillionSendEmailProvider,
+    @Inject(EMAIL_PROVIDER) private readonly emailProvider: EmailProvider,
     private readonly configService: ConfigService,
     private readonly workflow: NfseWorkflowService,
   ) {

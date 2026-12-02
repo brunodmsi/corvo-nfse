@@ -11,8 +11,19 @@ const required = [
   'APP_ORIGIN', 'PUBLIC_API_URL',
   'STORAGE_S3_BUCKET', 'STORAGE_S3_ENDPOINT', 'STORAGE_S3_REGION',
   'STORAGE_S3_ACCESS_KEY_ID', 'STORAGE_S3_SECRET_ACCESS_KEY',
-  'RESEND_API_KEY', 'PROXY_SHARED_SECRET',
+  'PROXY_SHARED_SECRET',
 ];
+const emailProvider = config.EMAIL_PROVIDER ?? 'resend';
+if (emailProvider === 'smtp') {
+  const url = URL.parse(config.SMTP_URL ?? '');
+  if (!url?.hostname || !['smtp:', 'smtps:'].includes(url.protocol) || /[<>]|example\.com|_placeholder/.test(config.SMTP_URL)) {
+    errors.push('Set SMTP_URL to an smtp:// or smtps:// server URL.');
+  }
+} else if (emailProvider === 'resend') {
+  required.push('RESEND_API_KEY');
+} else {
+  errors.push('EMAIL_PROVIDER must be resend or smtp.');
+}
 // Stripe is only needed where billing is on (cloud, the default).
 if (config.DEPLOYMENT_MODE !== 'self_hosted') required.push('STRIPE_SECRET_KEY', 'STRIPE_PLATFORM_WEBHOOK_SECRET');
 if (proxy) required.push('WEB_DOMAIN', 'API_DOMAIN');

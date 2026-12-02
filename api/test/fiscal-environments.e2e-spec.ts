@@ -34,7 +34,7 @@ import { InvoiceEvent } from '@/modules/invoice/domain/invoice-event';
 import { ApiKeyService } from '@/modules/auth/application/api-key.service';
 import { CookieSessionService } from '@/modules/auth/application/cookie-session.service';
 import { AuthUserService } from '@/modules/auth/application/auth-user.service';
-import { MillionSendEmailProvider } from '@/infra/external/email/mmsend-email.provider';
+import { EMAIL_PROVIDER } from '@/infra/external/email/email-provider';
 import { REDIS_CLIENT } from '@/infra/redis/redis.constants';
 import { BullmqQueueService } from '@/infra/redis/bullmq-queue.service';
 import { IWebhookConfigRepository } from '@/modules/webhooks-config/domain/webhook-config.repository';
@@ -225,7 +225,7 @@ describe('Fiscal environments with real HTTP, PostgreSQL, Redis, S3 and worker',
             return provider;
           },
         })
-        .overrideProvider(MillionSendEmailProvider)
+        .overrideProvider(EMAIL_PROVIDER)
         .useValue({
           send: async (message: any) => {
             emails.push(message);

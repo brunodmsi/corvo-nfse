@@ -82,7 +82,7 @@ Copy [.env.example](.env.example) to `.env` for development outside Docker. The 
 | Redis | `REDIS_URL`, `REDIS_KEY_PREFIX` |
 | Secrets | `AUTH_JWT_SECRET`, `AUTH_CSRF_SIGNING_SECRET`, `SECRETS_ENCRYPTION_KEY`, `NFSE_MASTER_KEY`, `OTP_HMAC_SECRET` |
 | Storage | `STORAGE_PROVIDER`, `STORAGE_S3_*`, `STORAGE_PUBLIC_BASE_URL` |
-| Email and sign-in | `RESEND_API_KEY`, `RESEND_BASE_URL`, `EMAIL_FROM`, `MAGIC_LINK_*`, `GOOGLE_*`, `GITHUB_*` |
+| Email and sign-in | `EMAIL_PROVIDER`, `SMTP_URL`, `RESEND_API_KEY`, `RESEND_BASE_URL`, `EMAIL_FROM`, `MAGIC_LINK_*`, `GOOGLE_*`, `GITHUB_*` |
 | Billing (cloud mode only) | `STRIPE_SECRET_KEY`, `STRIPE_PLATFORM_WEBHOOK_SECRET`, `STRIPE_PORTAL_CONFIGURATION_ID`, `STRIPE_CHECKOUT_*` |
 | NF-e and NFC-e | `NFE_PRODUCTION_ENABLED` (default `false`: production blocked), `NFE_TEST_PROVIDER`, `NFE_SEFAZ_TIMEOUT_MS`, `NFE_RESP_TEC_*` |
 | Tax calculator | `RTC_CALCULATOR_URL`, `RTC_CALCULATOR_*`, `FISCAL_DPS_LAYOUT`, `FISCAL_IBSCBS_UNAVAILABLE_MODE` (`block` default and recommended; `warn` only without `RTC_CALCULATOR_URL` and for competence up to 2026-12-31, no effect from 2027-01-01) |

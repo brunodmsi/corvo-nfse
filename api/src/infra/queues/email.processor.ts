@@ -1,7 +1,10 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
-import { MillionSendEmailProvider } from '@/infra/external/email/mmsend-email.provider';
+import {
+  EMAIL_PROVIDER,
+  type EmailProvider,
+} from '@/infra/external/email/email-provider';
 import { IWebhookConfigRepository } from '@/modules/webhooks-config/domain/webhook-config.repository';
 import { WebhookOutboxService } from '@/modules/webhooks-config/application/webhook-outbox.service';
 import type { RenderedEmail } from '@/infra/external/email/email-templates';
@@ -21,7 +24,7 @@ export class EmailProcessor extends WorkerHost {
   private readonly logger = new Logger(EmailProcessor.name);
 
   constructor(
-    private readonly provider: MillionSendEmailProvider,
+    @Inject(EMAIL_PROVIDER) private readonly provider: EmailProvider,
     private readonly outboxService: WebhookOutboxService,
     private readonly webhookConfigRepo: IWebhookConfigRepository,
   ) {

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { parseSmtpUrl } from '../external/email/smtp-url';
 import { booleanFromEnv } from './boolean-env.schema';
 
 /** `*` or a comma separated list of tenant UUIDs. Empty means not set (every tenant). */
@@ -55,6 +56,11 @@ export const envSchema = z
     NFE_RESP_TEC_CONTACT: z.string().trim().optional(),
     NFE_RESP_TEC_EMAIL: z.string().trim().optional(),
     NFE_RESP_TEC_PHONE: z.string().trim().optional(),
+    EMAIL_PROVIDER: z.enum(['resend', 'smtp']).default('resend'),
+    SMTP_URL: optionalNonEmptyString().refine(
+      (value) => value === undefined || parseSmtpUrl(value) !== null,
+      { message: 'SMTP_URL must be an smtp:// or smtps:// server URL' },
+    ),
     RESEND_API_KEY: z.string().trim().optional(),
     RESEND_BASE_URL: z.string().url().default('https://api.resend.com'),
     EMAIL_FROM: z.string().min(1).default('Corvo <noreply@corvo.tech>'),
@@ -741,13 +747,20 @@ export const envSchema = z
         message: 'SECRETS_ENCRYPTION_KEY is required in non-test environments',
       });
     }
+    if (env.EMAIL_PROVIDER === 'smtp' && !env.SMTP_URL) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['SMTP_URL'],
+        message: 'SMTP_URL is required when EMAIL_PROVIDER=smtp',
+      });
+    }
     if (env.NODE_ENV === 'production') {
-      for (const key of [
+      const requiredKeys = [
         'PUBLIC_API_URL',
         'OTP_HMAC_SECRET',
         'NFSE_MASTER_KEY',
-        'RESEND_API_KEY',
-      ] as const) {
+      ] as const;
+      for (const key of requiredKeys) {
         if (!env[key]) {
           ctx.addIssue({
             code: 'custom',
@@ -755,6 +768,14 @@ export const envSchema = z
             message: `${key} is required in production`,
           });
         }
+      }
+      if (env.EMAIL_PROVIDER === 'resend' && !env.RESEND_API_KEY) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['RESEND_API_KEY'],
+          message:
+            'RESEND_API_KEY is required in production when EMAIL_PROVIDER=resend',
+        });
       }
     }
   })

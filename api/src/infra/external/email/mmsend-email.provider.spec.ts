@@ -13,10 +13,8 @@ jest.mock('resend', () => ({
   })),
 }));
 
-import {
-  MillionSendEmailProvider,
-  PermanentEmailError,
-} from './mmsend-email.provider';
+import { PermanentEmailError } from './email-provider';
+import { MillionSendEmailProvider } from './mmsend-email.provider';
 
 describe('MillionSendEmailProvider', () => {
   const mockConfig = {

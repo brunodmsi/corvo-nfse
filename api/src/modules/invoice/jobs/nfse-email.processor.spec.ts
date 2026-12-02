@@ -5,8 +5,8 @@ import type { LockPort } from '@/infra/redis/lock.port';
 import type { IInvoiceRepository } from '../domain/invoice.repository';
 import {
   PermanentEmailError,
-  type MillionSendEmailProvider,
-} from '@/infra/external/email/mmsend-email.provider';
+  type EmailProvider,
+} from '@/infra/external/email/email-provider';
 import type { Invoice } from '../domain/invoice';
 import type { CustomerSnapshot } from '../domain/invoice';
 
@@ -31,7 +31,7 @@ const fakeInvoiceRepo: Partial<IInvoiceRepository> = {
   updateEmailStatus: jest.fn(),
 };
 
-const fakeEmailProvider: Partial<MillionSendEmailProvider> = {
+const fakeEmailProvider: Partial<EmailProvider> = {
   send: jest.fn().mockResolvedValue({ id: 'email-123' }),
 };
 
@@ -145,7 +145,7 @@ describe('NfseEmailProcessor', () => {
       fakeLinks as never,
       fakeInvoiceRepo as IInvoiceRepository,
       fakeCompanyRepo as any,
-      fakeEmailProvider as MillionSendEmailProvider,
+      fakeEmailProvider as EmailProvider,
       fakeConfig as any,
       fakeWorkflow as any,
     );

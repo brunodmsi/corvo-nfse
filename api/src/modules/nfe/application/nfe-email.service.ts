@@ -4,9 +4,10 @@ import {
   nfeAuthorizedEmail,
 } from '@/infra/external/email/email-templates';
 import {
-  MillionSendEmailProvider,
+  EMAIL_PROVIDER,
+  type EmailProvider,
   PermanentEmailError,
-} from '@/infra/external/email/mmsend-email.provider';
+} from '@/infra/external/email/email-provider';
 import { DownloadLinkService } from '@/modules/download-links/download-link.service';
 import { ICompanyRepository } from '@/modules/company/domain/company.repository';
 import { FiscalWebhookPublisher } from '@/modules/fiscal-core/application/fiscal-webhook.publisher';
@@ -44,7 +45,7 @@ export class NfeEmailService {
     private readonly transitions: NfeTransitionService,
     private readonly webhooks: FiscalWebhookPublisher,
     // Only the worker has the provider (its module is registered there).
-    @Optional() private readonly mailer?: MillionSendEmailProvider,
+    @Optional() @Inject(EMAIL_PROVIDER) private readonly mailer?: EmailProvider,
   ) {}
 
   /**
