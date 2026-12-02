@@ -3,9 +3,12 @@ import { validate } from 'class-validator';
 import { plainToInstance } from 'class-transformer';
 import type { AuthContext } from '@/modules/auth/auth-context';
 import type { EmissionRouterService } from '@/modules/invoice-schedule/application/emission-router.service';
-import type { CreateInvoiceDto } from '@/modules/invoice/http/invoice.dto';
+import type {
+  CreateInvoiceDto,
+  InvoiceCustomerAddressDto,
+} from '@/modules/invoice/http/invoice.dto';
 import { IS_SELF_HOSTED } from '@/shared/deployment-mode';
-import { NfseIssueInput } from '../dto/tool-input.dto';
+import { AddressInput, NfseIssueInput } from '../dto/tool-input.dto';
 import { invalidInput } from './tool-input-errors';
 import { NFE_PROPERTY, TYPE_PROPERTY } from './nfe.tools';
 
@@ -96,10 +99,29 @@ export const NFSE_ISSUE_PROPERTIES = {
         type: 'object',
         properties: {
           street: { type: 'string' },
+          number: {
+            type: 'string',
+            maxLength: 60,
+            description: 'Street number. Required when the ISS is withheld.',
+          },
+          complement: { type: ['string', 'null'], maxLength: 156 },
+          district: {
+            type: 'string',
+            maxLength: 60,
+            description: 'District. Required when the ISS is withheld.',
+          },
           city: { type: 'string' },
+          city_code: {
+            type: 'string',
+            pattern: '^\\d{7}$',
+            description:
+              'IBGE code of the customer city, 7 digits. Required when the ISS is withheld.',
+          },
           state: { type: 'string' },
           zip: { type: 'string' },
         },
+        description:
+          'Customer address. With ISS withheld (E0237) send street, number, district, city_code, state and zip: the full address goes in the DPS.',
       },
     },
   },
@@ -179,7 +201,8 @@ export const NFSE_ISSUE_TOOL = {
     'Emit a new NFS-e (Nota Fiscal de Serviços Eletrônica). Identify the issuing company with company_tax_id (its CNPJ) or company_id; call company_list if you do not know it. ' +
     'Minimal call: company_tax_id + amount. The customer is optional (omit it for an anonymous consumer invoice), and the competence date, service code and municipality default to today and to the company settings. ' +
     'Returns immediately with the queued status; use nfse_query to follow it. With emission_type SCHEDULE or RECURRING nothing is issued yet: it returns the schedule (schedule_id) instead. If it fails for lack of credits, check credits_balance and then credits_purchase. ' +
-    'With type "nfe" it emits an NF-e (goods, model 55, homologação only) instead: send company_id, the nfe object and a required idempotency_key; run nfe_validate first; follow it with nfse_get and type "nfe". An NF-e can also be scheduled: with emission_type SCHEDULE or RECURRING (and competence_date, recurrence_frequency like an NFS-e) the nfe object is checked now and stored as it is; each run issues it on its day, with the items and prices as they were saved (Corvo does not control stock). It returns schedule_id; manage it with the schedule_* tools. With type "nfce" it emits a NFC-e (sale to the consumer, model 65, homologação only): same fields, the NFC-e body goes in the nfe object (no natOp; the consumer CPF is optional; it cannot be scheduled: it is a sale at the counter); run nfe_validate with type "nfce" first; follow it with nfse_get and type "nfce".',
+    'A customer with a CPF/CNPJ needs a name (customer.name) unless that CPF/CNPJ was saved on an earlier note (name and address are then filled from it); otherwise 422 customer.name. A service profile (service_profile_id) needs CST, cClassTrib and cIndOp together or all three empty, else 422. For a MEI company the response may carry warnings about the yearly MEI cap; the note is issued anyway (see mei_limit_get). ' +
+    'With type "nfe" it emits an NF-e (goods, model 55; live needs NFE_PRODUCTION_ENABLED, else 422 NFE_PRODUCTION_DISABLED) instead: send company_id, the nfe object and a required idempotency_key; run nfe_validate first; follow it with nfse_get and type "nfe". An NF-e can also be scheduled: with emission_type SCHEDULE or RECURRING (and competence_date, recurrence_frequency like an NFS-e) the nfe object is checked now and stored as it is; each run issues it on its day, with the items and prices as they were saved (Corvo does not control stock). It returns schedule_id; manage it with the schedule_* tools. With type "nfce" it emits a NFC-e (sale to the consumer, model 65; same production rule): same fields, the NFC-e body goes in the nfe object (no natOp; the consumer CPF is optional; it cannot be scheduled: it is a sale at the counter); run nfe_validate with type "nfce" first; follow it with nfse_get and type "nfce".',
   inputSchema: {
     type: 'object',
     properties: {
@@ -221,14 +244,24 @@ function toCustomer(customer: NfseIssueInput['customer']) {
           complement: foreign.complement,
         }
       : undefined,
-    address: address
-      ? {
-          street: address.street,
-          city: address.city,
-          state: address.state,
-          zip: address.zip,
-        }
-      : undefined,
+    address: toInvoiceAddress(address),
+  };
+}
+
+/** The customer address of the tools (snake_case) as the REST intake takes it (camelCase). */
+export function toInvoiceAddress(
+  address: AddressInput | undefined,
+): InvoiceCustomerAddressDto | undefined {
+  if (!address) return undefined;
+  return {
+    street: address.street,
+    number: address.number,
+    complement: address.complement,
+    district: address.district,
+    city: address.city,
+    cityCode: address.city_code,
+    state: address.state,
+    zip: address.zip,
   };
 }
 

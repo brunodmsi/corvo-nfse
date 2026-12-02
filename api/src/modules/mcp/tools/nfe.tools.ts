@@ -17,6 +17,10 @@ import {
   validate,
 } from 'class-validator';
 import type { AuthContext } from '@/modules/auth/auth-context';
+import {
+  NFE_CSOSN_VALUES,
+  type NfeCsosn,
+} from '@/modules/company/domain/nfe-settings';
 import { executionEnvironment } from '@/modules/auth/execution-environment.guard';
 import type { NfeSettingsView } from '@/modules/company/application/company-nfe-settings.service';
 import type { EmissionRouterService } from '@/modules/invoice-schedule/application/emission-router.service';
@@ -41,7 +45,7 @@ export const TYPE_PROPERTY = {
   enum: [...INVOICE_TYPES],
   default: 'nfse',
   description:
-    'Kind of invoice: "nfse" (default, services), "nfe" (goods, model 55) or "nfce" (sale to the consumer, model 65). NF-e and NFC-e are homologação only and need their own release for the account. With "nfe" or "nfce" use invoice_id, not access_key.',
+    'Kind of invoice: "nfse" (default, services), "nfe" (goods, model 55) or "nfce" (sale to the consumer, model 65). Every workspace has them; test (homologação) always works and live needs the operator to turn on NFE_PRODUCTION_ENABLED (else 422 NFE_PRODUCTION_DISABLED). With "nfe" or "nfce" use invoice_id, not access_key.',
 } as const;
 
 export const TYPE_ALL_PROPERTY = {
@@ -52,7 +56,7 @@ export const TYPE_ALL_PROPERTY = {
 } as const;
 
 const NFE_BODY_DESCRIPTION =
-  'The NF-e as in POST /v1/invoices (camelCase, without companyId and type): recipient {taxId, name, indIeDest, stateRegistration?, email?, address{street, number, district, zip, cityCode, city, state}}, items[] {code, description, ncm, cfop, unit, quantity, unitPrice, tax? {csosn}}, payments[] {tPag, amount, card? {tpIntegra?, cnpj?, tBand?, cAut?}: left out, tPag 03, 04 and 17 go with tpIntegra 2}, natOp?, change?, additionalInfo?. The customer informs CFOP, NCM and CSOSN; Corvo calculates an estimate (Simples credit and approximate taxes, see nfse_calculate). Phase 1: homologação only, Simples Nacional (CSOSN 102 or 400). For type "nfce" (consumer sale, model 65) put the NFC-e here instead: recipient? {taxId?, name?, email?, address? (needed for indPres 4)}, indPres? (1 in person, 4 delivery, 5 in person outside the store), items[], payments[] {tPag, amount, card? {tpIntegra?, cnpj?, tBand?, cAut?}}, change?, additionalInfo?; no natOp. The CPF/CNPJ of the consumer is optional but required above the limit of the state (R$ 10.000,00 by default). The NFC-e uses QR Code v3 (no CSC), has no correction letter and can be cancelled within 30 minutes.';
+  'The NF-e as in POST /v1/invoices (camelCase, without companyId and type): recipient {taxId, name, indIeDest, stateRegistration?, email?, address{street, number, district, zip, cityCode, city, state}}, items[] {code, description, ncm, cfop, unit, quantity, unitPrice, tax? {csosn}}, payments[] {tPag, amount, card? {tpIntegra?, cnpj?, tBand?, cAut?}: left out, tPag 03, 04 and 17 go with tpIntegra 2}, natOp?, change?, additionalInfo?. The customer informs CFOP, NCM, CSOSN and origin; Corvo calculates the CSOSN 101 credit (pCredSN, vCredICMSSN) and the approximate taxes vTotTrib from the IBPT table (see nfse_calculate; a vTotTrib you send wins). Simples Nacional only: tax.csosn 102, 101, 400 or 500. For type "nfce" (consumer sale, model 65) put the NFC-e here instead: recipient? {taxId?, name?, email?, address? (needed for indPres 4)}, indPres? (1 in person, 4 delivery, 5 in person outside the store), items[], payments[] {tPag, amount, card? {tpIntegra?, cnpj?, tBand?, cAut?}}, change?, additionalInfo?; no natOp. The CPF/CNPJ of the consumer is optional but required above the limit of the state (R$ 10.000,00 by default). The NFC-e uses QR Code v3 (no CSC), has no correction letter and can be cancelled within 30 minutes.';
 
 export const NFE_PROPERTY = {
   type: 'object',
@@ -199,7 +203,14 @@ class NfeSettingsUpdateInput extends CompanyInput {
   @MinLength(1)
   @MaxLength(60)
   default_nat_op?: string;
-  @IsOptional() @IsIn(['102', '400']) default_csosn?: '102' | '400';
+  @IsOptional()
+  @IsIn(NFE_CSOSN_VALUES)
+  default_csosn?: NfeCsosn;
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 4, allowNaN: false, allowInfinity: false })
+  @Min(0)
+  @Max(100)
+  p_cred_sn?: number | null;
   @IsOptional() @IsInt() @Min(0) @Max(8) default_origin?: number;
 }
 
@@ -552,7 +563,7 @@ export function createNfeReviewHandler(
 export const NFE_VALIDATE_TOOL = {
   name: 'nfe_validate',
   description:
-    'Dry-run of an NF-e or a NFC-e: checks the data and returns the problems field by field (issues), without numbering, sending or charging anything. Always run it before nfse_issue with type "nfe" or "nfce". `valid` only says the data is fine: `warnings` (when present) comes from the last SEFAZ check kept for the company and says it may not be able to issue (for example the SEFAZ answered 257, no state registration or not enabled), or that it was never checked (run nfe_settings_get with check_sefaz=true). Warnings do not block. Homologação (test) only for now.',
+    'Dry-run of an NF-e or a NFC-e: checks the data and returns the problems field by field (issues), without numbering, sending or charging anything. Always run it before nfse_issue with type "nfe" or "nfce". `valid` only says the data is fine: `warnings` (when present) comes from the last SEFAZ check kept for the company and says it may not be able to issue (for example the SEFAZ answered 257, no state registration or not enabled), or that it was never checked (run nfe_settings_get with check_sefaz=true). Warnings do not block. Live emission also needs NFE_PRODUCTION_ENABLED (else NFE_PRODUCTION_DISABLED).',
   inputSchema: {
     type: 'object',
     properties: {
@@ -579,7 +590,7 @@ export const NFE_REPEAT_TOOL = {
     'Issue a new NF-e or NFC-e copying a previous one: same company, recipient, items, payments, nature of operation and additional information. ' +
     'Use it for "emit the same note as last time": find the previous note with nfse_list (type "nfe" or "nfce"), then pass its invoice_id and the same type. ' +
     'It never copies the number, access key, protocol or date: the new note is numbered and dated when it is issued, and goes through the same checks as nfse_issue (run nfe_validate first when the data may have changed, such as prices). ' +
-    'Optional additional_info replaces the copied text. It uses a credit like nfse_issue and returns immediately with the queued status; follow it with nfse_get. Homologação (test) only for now. Confirm the recipient and the amount with the user before calling.',
+    'Optional additional_info replaces the copied text. It uses a credit like nfse_issue and returns immediately with the queued status; follow it with nfse_get. Live emission needs NFE_PRODUCTION_ENABLED (else 422 NFE_PRODUCTION_DISABLED). Confirm the recipient and the amount with the user before calling.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -700,7 +711,7 @@ export const NFE_SETTINGS_GET_TOOL = {
 export const NFE_SETTINGS_UPDATE_TOOL = {
   name: 'nfe_settings_update',
   description:
-    'Set the NF-e and NFC-e settings of a company: state registration (IE, validated for the state of the company; leave it out to use the IE the SEFAZ has for the CNPJ when there is exactly one enabled) plus optional defaults (default_series for the NF-e, nfce_default_series for the NFC-e). The CRT follows the tax regime of the company (Simples Nacional 1, MEI 4); send `crt` only to override it. Returns the settings, what is still missing and `registrationWarning` when the SEFAZ cadastro says the IE will be refused.',
+    'Set the NF-e and NFC-e settings of a company: state registration (IE, validated for the state of the company; leave it out to use the IE the SEFAZ has for the CNPJ when there is exactly one enabled) plus optional defaults (default_series for the NF-e, nfce_default_series for the NFC-e, default_csosn 102, 101, 400 or 500; CSOSN 101 needs p_cred_sn, the credit rate). The CRT follows the tax regime of the company (Simples Nacional 1, MEI 4); send `crt` only to override it. Returns the settings, what is still missing and `registrationWarning` when the SEFAZ cadastro says the IE will be refused.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -714,7 +725,19 @@ export const NFE_SETTINGS_UPDATE_TOOL = {
       default_series: { type: 'number', minimum: 0, maximum: 999 },
       nfce_default_series: { type: 'number', minimum: 0, maximum: 999 },
       default_nat_op: { type: 'string', maxLength: 60 },
-      default_csosn: { type: 'string', enum: ['102', '400'] },
+      default_csosn: {
+        type: 'string',
+        enum: [...NFE_CSOSN_VALUES],
+        description:
+          'Default CSOSN of the items: 102 and 400 without credit, 101 with credit (needs p_cred_sn), 500 ICMS charged before by substitution',
+      },
+      p_cred_sn: {
+        type: ['number', 'null'],
+        minimum: 0,
+        maximum: 100,
+        description:
+          'Rate of the credit allowed by the Simples Nacional (pCredSN), in percent, up to 4 decimals. Required to issue with CSOSN 101. Left out, the saved value stays; null clears it',
+      },
       default_origin: { type: 'number', minimum: 0, maximum: 8 },
     },
     required: ['company_id'],
@@ -953,6 +976,7 @@ export function createNfeSettingsUpdateHandler(nfe: McpNfe): Handler {
             nfceDefaultSeries: params.nfce_default_series,
             defaultNatOp: params.default_nat_op,
             defaultCsosn: params.default_csosn,
+            pCredSN: params.p_cred_sn,
             defaultOrigin: params.default_origin,
           },
         ),
