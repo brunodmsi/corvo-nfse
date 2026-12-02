@@ -38,7 +38,7 @@ function build(doc: NfeDocument | null) {
     } as never,
     transitions as never,
     webhooks as never,
-    mailer as never,
+    mailer,
   );
   return { service, links, mailer, transitions, webhooks };
 }

@@ -56,7 +56,10 @@ describe('email environment configuration', () => {
   });
 
   it('requires an SMTP URL only when SMTP is selected', () => {
-    expect(parseEnvConfig({ NODE_ENV: 'test' }).EMAIL_PROVIDER).toBe('resend');
+    expect(
+      parseEnvConfig({ NODE_ENV: 'test', SMTP_URL: 'unused value' })
+        .EMAIL_PROVIDER,
+    ).toBe('resend');
     expect(() =>
       parseEnvConfig({ NODE_ENV: 'test', EMAIL_PROVIDER: 'smtp' }),
     ).toThrow('SMTP_URL');

@@ -484,7 +484,7 @@ export function createNfeStack(
     } as never,
     transitions,
     publisher,
-    mailer as never,
+    mailer,
   );
   const sendEmailHandler = new NfeSendEmailHandler(
     handlers,

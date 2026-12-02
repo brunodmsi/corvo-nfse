@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { parseSmtpUrl } from '../external/email/smtp-url';
+import { parseSmtpUrl } from '../external/email/smtp-url.cjs';
 import { booleanFromEnv } from './boolean-env.schema';
 
 /** `*` or a comma separated list of tenant UUIDs. Empty means not set (every tenant). */
@@ -57,10 +57,7 @@ export const envSchema = z
     NFE_RESP_TEC_EMAIL: z.string().trim().optional(),
     NFE_RESP_TEC_PHONE: z.string().trim().optional(),
     EMAIL_PROVIDER: z.enum(['resend', 'smtp']).default('resend'),
-    SMTP_URL: optionalNonEmptyString().refine(
-      (value) => value === undefined || parseSmtpUrl(value) !== null,
-      { message: 'SMTP_URL must be an smtp:// or smtps:// server URL' },
-    ),
+    SMTP_URL: optionalNonEmptyString(),
     RESEND_API_KEY: z.string().trim().optional(),
     RESEND_BASE_URL: z.string().url().default('https://api.resend.com'),
     EMAIL_FROM: z.string().min(1).default('Corvo <noreply@corvo.tech>'),
@@ -747,11 +744,16 @@ export const envSchema = z
         message: 'SECRETS_ENCRYPTION_KEY is required in non-test environments',
       });
     }
-    if (env.EMAIL_PROVIDER === 'smtp' && !env.SMTP_URL) {
+    if (
+      env.EMAIL_PROVIDER === 'smtp' &&
+      (!env.SMTP_URL || !parseSmtpUrl(env.SMTP_URL))
+    ) {
       ctx.addIssue({
         code: 'custom',
         path: ['SMTP_URL'],
-        message: 'SMTP_URL is required when EMAIL_PROVIDER=smtp',
+        message: env.SMTP_URL
+          ? 'SMTP_URL must be an smtp:// or smtps:// server URL'
+          : 'SMTP_URL is required when EMAIL_PROVIDER=smtp',
       });
     }
     if (env.NODE_ENV === 'production') {

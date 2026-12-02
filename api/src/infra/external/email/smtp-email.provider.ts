@@ -8,7 +8,7 @@ import {
   type SendEmailInput,
   type SendEmailOutput,
 } from './email-provider';
-import { parseSmtpUrl } from './smtp-url';
+import { parseSmtpUrl } from './smtp-url.cjs';
 
 export class SmtpEmailProvider implements EmailProvider {
   private readonly transport: Transporter<
@@ -18,27 +18,19 @@ export class SmtpEmailProvider implements EmailProvider {
   private readonly from: string;
 
   constructor(config: ConfigService) {
-    const url = parseSmtpUrl(config.get<string>('SMTP_URL', ''));
-    if (!url) throw new Error('A valid SMTP_URL is required for SMTP');
+    const settings = parseSmtpUrl(config.get<string>('SMTP_URL', ''));
+    if (!settings) throw new Error('A valid SMTP_URL is required for SMTP');
 
-    const secure = url.protocol === 'smtps:';
-    this.transport = createTransport({
-      host: url.hostname.replace(/^\[|\]$/g, ''),
-      port: url.port ? Number(url.port) : secure ? 465 : 587,
-      secure,
-      requireTLS: !secure,
-      ...(url.username && {
-        auth: {
-          user: decodeURIComponent(url.username),
-          pass: decodeURIComponent(url.password),
-        },
-      }),
+    const options: SMTPTransport.Options = {
+      ...settings,
+      requireTLS: !settings.secure,
       connectionTimeout: 10_000,
       greetingTimeout: 10_000,
       socketTimeout: 30_000,
       disableFileAccess: true,
       disableUrlAccess: true,
-    });
+    };
+    this.transport = createTransport(options);
     this.from = config.get<string>('EMAIL_FROM', 'Corvo <noreply@corvo.tech>');
   }
 

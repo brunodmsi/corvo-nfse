@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { parseEnv } from 'node:util';
+import { parseSmtpUrl } from '../api/src/infra/external/email/smtp-url.cjs';
 
 const config = parseEnv(await readFile(new URL('../deploy/.env', import.meta.url), 'utf8'));
 const errors = [];
@@ -15,8 +16,8 @@ const required = [
 ];
 const emailProvider = config.EMAIL_PROVIDER ?? 'resend';
 if (emailProvider === 'smtp') {
-  const url = URL.parse(config.SMTP_URL ?? '');
-  if (!url?.hostname || !['smtp:', 'smtps:'].includes(url.protocol) || /[<>]|example\.com|_placeholder/.test(config.SMTP_URL)) {
+  const smtpUrl = config.SMTP_URL ?? '';
+  if (!parseSmtpUrl(smtpUrl) || /[<>]|example\.com|_placeholder/.test(smtpUrl)) {
     errors.push('Set SMTP_URL to an smtp:// or smtps:// server URL.');
   }
 } else if (emailProvider === 'resend') {
